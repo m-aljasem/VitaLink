@@ -1,8 +1,6 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { ViewWillEnter } from '@ionic/angular';
-import { Router, NavigationEnd } from '@angular/router';
-import { filter, takeUntil } from 'rxjs/operators';
-import { Subject } from 'rxjs';
+import { Router } from '@angular/router';
 import { 
   IonContent, IonRefresher, IonRefresherContent,
   IonIcon, IonText, IonChip, IonCard, IonCardContent, IonFab, IonFabButton,
@@ -45,13 +43,12 @@ interface MetricData {
     IonFab, IonFabButton, TranslateModule, MetricCardComponent, SeverityBadgeComponent
   ],
 })
-export class PatientHomePage implements OnInit, ViewWillEnter, OnDestroy {
+export class PatientHomePage implements OnInit, ViewWillEnter {
   profile: Profile | null = null;
   greeting = '';
   metrics: MetricData[] = [];
   recentActivity: Observation[] = [];
   loading = true;
-  private destroy$ = new Subject<void>();
 
   // Record detail modal
   showRecordModal = false;
@@ -71,24 +68,11 @@ export class PatientHomePage implements OnInit, ViewWillEnter, OnDestroy {
     public format: MetricFormatService
   ) {
     addIcons({ heart, water, pulse, thermometer, bandage, scale, timeOutline, createOutline, trash, pricetagOutline, add, medkit, documentTextOutline });
-    
-    // Listen for navigation events to refresh data when returning to this page
-    this.router.events
-      .pipe(
-        filter(event => event instanceof NavigationEnd),
-        takeUntil(this.destroy$)
-      )
-      .subscribe((event: any) => {
-        const url = event.url || event.urlAfterRedirects || '';
-        // Check if we're navigating to the home tab
-        if (url.includes('/tabs/home') || url.endsWith('/home') || url === '/tabs/home') {
-          // Small delay to ensure the view is ready
-          setTimeout(() => {
-            this.loadData(false);
-          }, 100);
-        }
-      });
   }
+
+  // Reuse card DOM across refreshes so values update in place instead of re-animating.
+  trackByMetric = (_: number, m: MetricData) => m.metric;
+  trackByActivity = (i: number, o: Observation) => o.id ?? i;
 
   getTagColor(metric: string): 'primary' | 'secondary' | 'tertiary' | 'success' | 'warning' | 'danger' {
     const colorMap: { [key: string]: 'primary' | 'secondary' | 'tertiary' | 'success' | 'warning' | 'danger' } = {
@@ -122,17 +106,11 @@ export class PatientHomePage implements OnInit, ViewWillEnter, OnDestroy {
   async ngOnInit() {
     this.profile = await this.authService.getCurrentProfile();
     this.updateGreeting();
-    await this.loadData();
   }
 
   async ionViewWillEnter() {
-    // Refresh data when returning to this page (without showing loading skeleton)
-    await this.loadData(false);
-  }
-
-  ngOnDestroy() {
-    this.destroy$.next();
-    this.destroy$.complete();
+    // Fires on first entry and every return; skeleton only on the first load.
+    await this.loadData(this.metrics.length === 0);
   }
 
   updateGreeting() {

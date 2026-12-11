@@ -17,7 +17,7 @@
 
     <div *ngIf="!loading" class="metrics-grid">
       <app-metric-card
-        *ngFor="let metric of metrics"
+        *ngFor="let metric of metrics; trackBy: trackByMetric"
         [metric]="metric.metric"
         [value]="metric.value"
         [lastTime]="metric.lastTime"
@@ -37,7 +37,7 @@
         </h2>
       </div>
       <div class="activity-cards" *ngIf="recentActivity.length > 0">
-        <ion-card *ngFor="let activity of recentActivity; let i = index" class="activity-card" button (click)="showRecordDetail(activity)" [style.--metric-color]="getMetricColor(activity.metric)">
+        <ion-card *ngFor="let activity of recentActivity; trackBy: trackByActivity" class="activity-card" button (click)="showRecordDetail(activity)" [style.--metric-color]="getMetricColor(activity.metric)">
           <ion-card-content>
             <div class="activity-card-header">
               <div class="activity-icon-wrapper" [style.background]="getMetricColor(activity.metric)">
